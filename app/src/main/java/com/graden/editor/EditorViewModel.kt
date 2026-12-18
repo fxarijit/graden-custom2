@@ -1596,6 +1596,61 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (before != tracks) { pushUndo(before); apply(tracks) }
     }
 
+    // ---- in-app gallery & auto cut -------------------------------------------------------------------------------------
+
+    /** Controls the CapCut/KineMaster-style in-app gallery & clip previewer. */
+    var galleryOpen by mutableStateOf(false)
+
+    /** Non-null when the Auto Cut page is open for that clip id. */
+    var autoCutClipId by mutableStateOf<Long?>(null)
+
+    fun openAutoCut(clipId: Long? = selectedClipId) {
+        val l = clipId?.let(::locate) ?: return
+        if (l.trackId in lockedTracks || l.clip.isCaption) return
+        val a = assets[l.clip.assetId] ?: return
+        if (a.isImage) return
+        pause()
+        autoCutClipId = l.clip.id
+        if (a.hasAudio) waves.request(a)
+    }
+
+    fun closeAutoCut() {
+        autoCutClipId = null
+    }
+
+    /** Applies an [AutoCutPlan] to [clipId] as a single undoable edit. */
+    fun applyAutoCut(clipId: Long, plan: AutoCutPlan, rippleDelete: Boolean) {
+        val l = locate(clipId) ?: run { autoCutClipId = null; return }
+        if (l.trackId in lockedTracks) { autoCutClipId = null; return }
+        val old = l.clip
+        val result = plan.applyToClip(old, rippleDelete, MIN_CLIP_US) { c, local -> halves(c, local) }
+        if (result == listOf(old)) {
+            autoCutClipId = null
+            return
+        }
+        val oldEnd = old.endUs
+        val newEnd = result.last().endUs
+        val delta = newEnd - oldEnd
+        val ts = tracks.map { t ->
+            if (t.id != l.trackId) t
+            else t.copy(
+                clips = t.clips.flatMap { c ->
+                    when {
+                        c.id == old.id -> result
+                        rippleDelete && delta != 0L && c.startUs >= oldEnd -> listOf(c.copy(startUs = (c.startUs + delta).coerceAtLeast(0L)))
+                        else -> listOf(c)
+                    }
+                },
+            )
+        }
+        commit(ts)
+        selectedClipId = result.first().id
+        playheadUs = result.first().startUs
+        autoCutClipId = null
+        val summary = if (rippleDelete) "Auto cut applied (${result.size} clips)" else "Split into ${result.size} clips"
+        say(summary)
+    }
+
     // ---- beats ------------------------------------------------------------------------------------------------------
 
     /** A beat as it lies on the timeline: the clip it belongs to, its source time there, and its number, counted along the whole timeline. */

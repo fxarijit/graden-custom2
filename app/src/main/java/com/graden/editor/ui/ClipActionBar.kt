@@ -128,6 +128,9 @@ internal fun ClipActionBar(vm: EditorViewModel, l: com.graden.editor.EditorViewM
                 Action(null, "Curve", curve = true, enabled = vm.curveSegment() != null) { vm.openCurve() }
                 Seam()
             }
+            if (!l.clip.isCaption && vm.assets[l.clip.assetId]?.isImage == false) {
+                Action(Lucide.Scissors, "Auto cut", ink = Palette.Accent) { vm.openAutoCut(l.clip.id) }
+            }
             Action(Lucide.Lock, "Lock") { vm.toggleLock(l.trackId) }
             Action(Lucide.Copy, "Duplicate") { vm.duplicateSelected() }
             Seam()

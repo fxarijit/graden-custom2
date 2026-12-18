@@ -201,7 +201,8 @@ fun EditorScreen(vm: EditorViewModel) {
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.import(it) }
-    val import = { picker.launch(arrayOf("video/*", "audio/*", "image/*", "application/octet-stream")) }
+    val systemImport = { picker.launch(arrayOf("video/*", "audio/*", "image/*", "application/octet-stream")) }
+    val import = { vm.galleryOpen = true }
     val density = LocalDensity.current
     val context = LocalContext.current
     // Controls that are in the design but have nothing behind them yet say so instead of doing nothing.
@@ -559,7 +560,15 @@ fun EditorScreen(vm: EditorViewModel) {
         SavedNote(vm, Modifier.align(Alignment.TopCenter))
         CopyPartsSheet(vm)
         FullPage(vm.trimSession != null) { TrimPage(vm) }
+        FullPage(vm.autoCutClipId != null) { AutoCutPage(vm) }
         FullPage(vm.cropSession != null) { CropPage(vm, soon) }
+        FullPage(vm.galleryOpen) {
+            GalleryPickerPage(
+                onClose = { vm.galleryOpen = false },
+                onImport = { vm.import(it) },
+                onSystemPicker = systemImport,
+            )
+        }
         Panel { FullPage(vm.exportOpen) { ExportScreen(vm) } }
         Panel { CaptionSheet(vm) }
         CaptionEditDialog(vm)
