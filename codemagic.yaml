@@ -1,0 +1,24 @@
+workflows:
+  graden-debug-apk:
+    name: Build Graden Debug APK
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      java: 17
+    scripts:
+      - name: Install Android SDK 35, NDK 27, and CMake 3.22
+        script: |
+          sdkmanager "platforms;android-35" \
+                     "build-tools;35.0.0" \
+                     "ndk;27.2.12479018" \
+                     "cmake;3.22.1"
+      - name: Fetch OpenCV 4.10.0 Android SDK
+        script: |
+          chmod +x scripts/fetch-opencv.sh gradlew
+          ./scripts/fetch-opencv.sh
+      - name: Run AutoCut unit tests
+        script: ./gradlew :app:testDebugUnitTest --tests '*AutoCutTest*' --no-daemon
+      - name: Build Debug APK
+        script: ./gradlew assembleDebug --no-daemon
+    artifacts:
+      - app/build/outputs/apk/debug/*.apk
